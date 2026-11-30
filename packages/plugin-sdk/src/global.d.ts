@@ -828,6 +828,8 @@ export interface Songloft {
   events: SongloftEvents;
   lyrics: SongloftLyrics;
   covers: SongloftCovers;
+  /** Register this plugin's host-only media player provider on supported hosts. */
+  mediaPlayers?: { registerProvider(): Promise<void> };
   net: SongloftNet;
 }
 
