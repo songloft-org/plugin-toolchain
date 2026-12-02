@@ -344,6 +344,8 @@ export type { Cookie } from './cookie';
 
 // Re-export types for convenience
 export type {
+  AutoDownloadConfig,
+  AutoDownloadRule,
   Song,
   Playlist,
   HTTPRequest,

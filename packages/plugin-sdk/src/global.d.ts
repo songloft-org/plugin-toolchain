@@ -266,7 +266,7 @@ export interface AutoDownloadConfig {
   path_template?: string;
   /** 是否把元数据写入下载文件。 */
   embed_metadata?: boolean;
-  /** 首次缓存回填后按最新歌曲格式应用的转换规则；省略或为空=保留源格式。 */
+  /** 按歌曲源格式依次匹配的转换规则；省略或为空=保留源格式。 */
   convert_rules?: AutoDownloadRule[];
 }
 
@@ -339,8 +339,8 @@ export interface SongloftSongs {
   /** 批量创建远程歌曲（自动关联到当前插件） */
   /** probeMetadata 默认 true；目录同步可设 false，避免同步时读取音频。 */
   create(songs: CreateSongInput[], options?: { probeMetadata?: boolean }): Promise<Song[]>;
-  /** 配置缓存完成后的自动下载（仅当前插件创建的网络歌曲；需 songs.write 权限）。
-   *  首次缓存回填会补写歌曲格式，宿主张规则时以落库后的最新记录为准。 */
+  /** 配置宿主级自动下载，适用于所有插件来源的网络歌曲，需 songs.write 权限。
+   *  每次调用替换之前的完整配置，包括其他插件设置的规则。 */
   setAutoDownload(options: AutoDownloadConfig): Promise<void>;
   /** 更新歌曲元数据（仅更新传入的字段） */
   update(id: number, fields: UpdateSongFields): Promise<Song>;
