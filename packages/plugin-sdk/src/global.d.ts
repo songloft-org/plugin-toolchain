@@ -249,6 +249,27 @@ export interface SongDownloadResult {
   error?: string;
 }
 
+/** 自动下载的格式转换规则：歌曲源格式命中 sources 时按 target/quality 转换，顺序即优先级。 */
+export interface AutoDownloadRule {
+  /** 源格式（扩展名或容器名，如 'mov'、'mp4'、'flac'），大小写不敏感。 */
+  sources: string[];
+  /** 目标音频格式（mp3/m4a/ogg/flac/wav）。 */
+  target: string;
+  /** 目标码率（'128'/'192'/'320'）；省略=默认最高质量。 */
+  quality?: string;
+}
+
+/** 缓存完成后的自动下载配置（插件创建的网络歌曲缓存到本地时触发）。 */
+export interface AutoDownloadConfig {
+  enabled: boolean;
+  /** 目标路径模板（相对 music_path）。 */
+  path_template?: string;
+  /** 是否把元数据写入下载文件。 */
+  embed_metadata?: boolean;
+  /** 首次缓存回填后按最新歌曲格式应用的转换规则；省略或为空=保留源格式。 */
+  convert_rules?: AutoDownloadRule[];
+}
+
 /** 目录整理的单项输入。target_path 为相对 music_path 的路径（含目录和文件名）。 */
 export interface OrganizeItem {
   id: number;
@@ -318,6 +339,9 @@ export interface SongloftSongs {
   /** 批量创建远程歌曲（自动关联到当前插件） */
   /** probeMetadata 默认 true；目录同步可设 false，避免同步时读取音频。 */
   create(songs: CreateSongInput[], options?: { probeMetadata?: boolean }): Promise<Song[]>;
+  /** 配置缓存完成后的自动下载（仅当前插件创建的网络歌曲；需 songs.write 权限）。
+   *  首次缓存回填会补写歌曲格式，宿主张规则时以落库后的最新记录为准。 */
+  setAutoDownload(options: AutoDownloadConfig): Promise<void>;
   /** 更新歌曲元数据（仅更新传入的字段） */
   update(id: number, fields: UpdateSongFields): Promise<Song>;
   /** 删除歌曲（含封面和缓存清理） */
