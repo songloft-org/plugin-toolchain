@@ -105,6 +105,25 @@ export interface ApplyPlaybackAudioEffectsOptions {
   effects: PlaybackAudioEffects;
 }
 
+/** State of the plugin-owned "now playing" lyric line used by Bluetooth car kits. */
+export interface NotificationLyricState {
+  /** Whether this host can write the system now-playing title/artist. */
+  available: boolean;
+  /** Whether the calling plugin currently owns the line. */
+  active: boolean;
+  /** Current plugin lyric line; null when unowned. */
+  line: string | null;
+  /** Whether the line occupies the title row (false: subtitle/artist row). */
+  inTitle: boolean | null;
+}
+
+export interface SetNotificationLyricOptions {
+  /** Lyric line; blank string is treated as null. */
+  line: string | null;
+  /** Put the line in the title row. Defaults to true. */
+  inTitle?: boolean;
+}
+
 // ===== 注入的全局对象类型（window.SongloftPlugin） =====
 
 /** 宿主客户端能力：播放器命名空间。 */
@@ -123,6 +142,12 @@ export interface SongloftPluginPlayer {
   applyAudioEffects(options: ApplyPlaybackAudioEffectsOptions): Promise<PlaybackAudioEffects | null>;
   /** Restore the user's effects for this plugin's playback session. */
   clearAudioEffects(options: { playbackId: string }): Promise<void>;
+  /** Read the plugin-owned now-playing lyric line (car Bluetooth title). */
+  getNotificationLyric(): Promise<NotificationLyricState>;
+  /** Take over the now-playing lyric line until clearNotificationLyric(). */
+  setNotificationLyric(options: SetNotificationLyricOptions): Promise<{ line: string | null; inTitle: boolean }>;
+  /** Release the lyric line and restore the host's current line. */
+  clearNotificationLyric(): Promise<{ cleared: boolean }>;
   /** 用歌曲 id 列表替换整个正在播放队列并开始播放 */
   setQueue(ids: number[], options?: SetQueueOptions): Promise<void>;
   /** 追加歌曲到队列末尾（去重，不改变当前播放） */
@@ -287,6 +312,12 @@ export const player: SongloftPluginPlayer = {
   clearAudioEffects: async ({ playbackId }) => {
     await invokeHost('player', 'clearAudioEffects', { playbackId });
   },
+  getNotificationLyric: () =>
+    invokeHost('player', 'getNotificationLyric') as Promise<NotificationLyricState>,
+  setNotificationLyric: ({ line, inTitle }) =>
+    invokeHost('player', 'setNotificationLyric', { line, inTitle }) as Promise<{ line: string | null; inTitle: boolean }>,
+  clearNotificationLyric: () =>
+    invokeHost('player', 'clearNotificationLyric') as Promise<{ cleared: boolean }>,
   setQueue: (ids, options) => requirePlayer().setQueue(ids, options),
   addToQueue: (ids) => requirePlayer().addToQueue(ids),
   insertToQueue: (index, id) => requirePlayer().insertToQueue(index, id),

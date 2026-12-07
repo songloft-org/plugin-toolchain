@@ -108,6 +108,10 @@ if (isClient()) {
 
 混响预设通过 `effects.reverb` 设置，立体声展宽通过 `effects.stereoWidth` 设置。从 2.25.0 开始，SDK 包含立体声展宽的类型定义。请从 `supported.reverb.presets` 和 `supported.stereoWidth.presets` 选择当前输出支持的预设。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
 
+### 车载蓝牙歌词
+
+能力列表含 `player.notificationLyric` 时，插件可临时接管系统「正在播放」标题，让蓝牙车机显示自己的歌词行：`await player.setNotificationLyric({ line, inTitle })`，按进度重复调用即可逐句更新；结束时 `await player.clearNotificationLyric()` 恢复宿主歌词。`await player.getNotificationLyric()` 可读回当前归属。标题同时只归一个插件，插件页不活动后写入会被拒绝。蓝牙没有歌词字段，这里复用歌名字段，车机一次只显示一句。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件车载蓝牙歌词)。
+
 ### `favorite`
 
 收藏状态同步。插件自己改完收藏（如直接 POST `/playlists/1/songs`）后**必须**调一次——服务端数据是对的，但 Flutter 侧曲库的红心读的是 `FavoriteNotifier` 的内存缓存，不会自动跟着变。

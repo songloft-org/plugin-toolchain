@@ -64,6 +64,10 @@ const theme = getTheme()
 
 可组合应用宿主报告的 EQ、`reverb` 和 `stereoWidth` 预设。从 2.25.0 开始，SDK 包含立体声展宽的类型定义。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
 
+### 车载蓝牙歌词
+
+`host.getInfo` 公布 `player.notificationLyric` 能力时，从 `@songloft/lynx-plugin-sdk` 导入的 `player` 提供 `getNotificationLyric()`、`setNotificationLyric({ line, inTitle })` 和 `clearNotificationLyric()`，类型分别是 `NotificationLyricState` 与 `SetNotificationLyricOptions`。标题同时只归一个插件，插件页不活动后写入会被拒绝。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件车载蓝牙歌词)。
+
 ### `onThemeChange(cb): () => void`
 
 监听宿主推送的主题变更（`'light'` / `'dark'`）。返回取消订阅函数。
