@@ -28,3 +28,7 @@ export type {
   PlaybackAudioEffects,
   PlaybackAudioEffectsState,
 } from './audio-effects.js'
+export type {
+  NotificationLyricState,
+  SetNotificationLyricOptions,
+} from './notification-lyric.js'

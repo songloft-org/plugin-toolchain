@@ -110,6 +110,10 @@ if (isClient()) {
 
 新增效果按 `supported` 判断可用性：`equalizer: { bands: number[] }` 是固定 10 段自定义曲线，顺序为 31/62/125/250/500/1k/2k/4k/8k/16k Hz，每段 `-12…12` dB；`rotation: { rateHz, depth }` 为等功率声像旋转，范围 `0.05…2` Hz 与 `0…1`，只接受这两个字段。`dynamics.preset` 选 `light` / `medium` / `heavy`，`texture.preset` 选 `vinyl` / `tube` / `tape`，`surround.preset` 选 `virtual51` / `cinema`。旋转和环绕只适用于立体声输出。查询能力、应用自定义曲线和旋转的完整示例见 [`examples/audio-effects-client.ts`](../../examples/audio-effects-client.ts)。
 
+### 车载蓝牙歌词
+
+能力列表含 `player.notificationLyric` 时，插件可临时接管系统「正在播放」标题，让蓝牙车机显示自己的歌词行：`await player.setNotificationLyric({ line, inTitle })`，按进度重复调用即可逐句更新；结束时 `await player.clearNotificationLyric()` 恢复宿主歌词。`await player.getNotificationLyric()` 可读回当前归属。标题同时只归一个插件，插件页不活动后写入会被拒绝。蓝牙没有歌词字段，这里复用歌名字段，车机一次只显示一句。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件车载蓝牙歌词)。
+
 ### `favorite`
 
 收藏状态同步。插件自己改完收藏（如直接 POST `/playlists/1/songs`）后**必须**调一次——服务端数据是对的，但 Flutter 侧曲库的红心读的是 `FavoriteNotifier` 的内存缓存，不会自动跟着变。

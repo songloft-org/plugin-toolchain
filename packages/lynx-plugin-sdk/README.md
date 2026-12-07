@@ -66,6 +66,10 @@ const theme = getTheme()
 
 新能力通过 `PlaybackAudioEffects` / `PlaybackAudioEffectsState` 声明：`equalizer: { bands: number[] }` 为固定 10 段曲线，顺序 31/62/125/250/500/1k/2k/4k/8k/16k Hz，每段 `-12…12` dB；`rotation: { rateHz, depth }` 范围 `0.05…2` Hz 与 `0…1`；`dynamics` 选 `light` / `medium` / `heavy`，`texture` 选 `vinyl` / `tube` / `tape`，`surround` 选 `virtual51` / `cinema`。旋转与环绕需要立体声输出。Lynx 侧用 `invokeHost` 查询并应用新配置的完整示例见 [`examples/audio-effects-lynx.ts`](../../examples/audio-effects-lynx.ts)。
 
+### 车载蓝牙歌词
+
+`host.getInfo` 公布 `player.notificationLyric` 能力时，从 `@songloft/lynx-plugin-sdk` 导入的 `player` 提供 `getNotificationLyric()`、`setNotificationLyric({ line, inTitle })` 和 `clearNotificationLyric()`，类型分别是 `NotificationLyricState` 与 `SetNotificationLyricOptions`。标题同时只归一个插件，插件页不活动后写入会被拒绝。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件车载蓝牙歌词)。
+
 ### `onThemeChange(cb): () => void`
 
 监听宿主推送的主题变更（`'light'` / `'dark'`）。返回取消订阅函数。
