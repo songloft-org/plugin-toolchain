@@ -106,7 +106,9 @@ if (isClient()) {
 
 通过 `host.getInfo().capabilities` 判断宿主是否提供 `player.audioEffects`。插件发起播放后，用 `player.getAudioEffects()` 读取 `playbackId` 和 `supported`。按宿主报告的预设调用 `player.applyAudioEffects({ playbackId, effects: { equalizer: { preset: 'vocal' } } })`。调用 `player.clearAudioEffects({ playbackId })` 恢复用户设置，当前歌曲继续播放。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件播放音效)。
 
-混响预设通过 `effects.reverb` 设置，立体声展宽通过 `effects.stereoWidth` 设置。从 2.25.0 开始，SDK 包含立体声展宽的类型定义。请从 `supported.reverb.presets` 和 `supported.stereoWidth.presets` 选择当前输出支持的预设。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
+混响预设通过 `effects.reverb` 设置，立体声展宽通过 `effects.stereoWidth` 设置。请从 `supported.reverb.presets` 和 `supported.stereoWidth.presets` 选择当前输出支持的预设。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
+
+新增效果按 `supported` 判断可用性：`equalizer: { bands: number[] }` 是固定 10 段自定义曲线，顺序为 31/62/125/250/500/1k/2k/4k/8k/16k Hz，每段 `-12…12` dB；`rotation: { rateHz, depth }` 为等功率声像旋转，范围 `0.05…2` Hz 与 `0…1`，只接受这两个字段。`dynamics.preset` 选 `light` / `medium` / `heavy`，`texture.preset` 选 `vinyl` / `tube` / `tape`，`surround.preset` 选 `virtual51` / `cinema`。旋转和环绕只适用于立体声输出。查询能力、应用自定义曲线和旋转的完整示例见 [`examples/audio-effects-client.ts`](../../examples/audio-effects-client.ts)。
 
 ### `favorite`
 

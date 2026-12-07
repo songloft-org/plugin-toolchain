@@ -62,7 +62,9 @@ const theme = getTheme()
 
 `host.getInfo` 公布 `player.audioEffects` 能力时，可通过 `invokeHost('player', 'getAudioEffects')` 获取会话和预设。沿用 `player` 命名空间的 `applyAudioEffects` 和 `clearAudioEffects` 操作该会话。类型定义为 `PlaybackAudioEffectsState`、`PlaybackAudioEffects` 和 `ApplyPlaybackAudioEffectsOptions`。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件播放音效)。
 
-可组合应用宿主报告的 EQ、`reverb` 和 `stereoWidth` 预设。从 2.25.0 开始，SDK 包含立体声展宽的类型定义。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
+可组合应用宿主报告的 EQ、`reverb` 和 `stereoWidth` 预设。组合音效会为生效的 EQ 预留增益余量，可能降低音量。
+
+新能力通过 `PlaybackAudioEffects` / `PlaybackAudioEffectsState` 声明：`equalizer: { bands: number[] }` 为固定 10 段曲线，顺序 31/62/125/250/500/1k/2k/4k/8k/16k Hz，每段 `-12…12` dB；`rotation: { rateHz, depth }` 范围 `0.05…2` Hz 与 `0…1`；`dynamics` 选 `light` / `medium` / `heavy`，`texture` 选 `vinyl` / `tube` / `tape`，`surround` 选 `virtual51` / `cinema`。旋转与环绕需要立体声输出。Lynx 侧用 `invokeHost` 查询并应用新配置的完整示例见 [`examples/audio-effects-lynx.ts`](../../examples/audio-effects-lynx.ts)。
 
 ### `onThemeChange(cb): () => void`
 
