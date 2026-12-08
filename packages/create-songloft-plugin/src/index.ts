@@ -24,6 +24,10 @@ const SDK_VERSION = '^2.28.0';
 const CLIENT_SDK_VERSION = '^2.28.0';
 const BUILDER_VERSION = '^2.28.0';
 
+// 入口名格式与 plugin-builder 的清单校验一致。
+const ENTRY_PATH_REGEX = /^[a-z][a-z0-9-]*$/;
+const MAX_ENTRY_PATH_LENGTH = 64;
+
 const AVAILABLE_PERMISSIONS = [
   { name: 'storage (持久化存储 - storage API)', value: 'storage' },
   { name: 'persistent-storage (卸载后保留的持久化存储)', value: 'persistent-storage' },
@@ -81,8 +85,8 @@ function validateIdentifier(v: string): string | true {
 
 function validateEntryPath(v: string): string | true {
   if (!v || !v.trim()) return '不能为空';
-  if (!/^[a-z0-9][a-z0-9\-_]*$/.test(v)) return '仅允许小写字母、数字、连字符、下划线，且必须以字母数字开头';
-  if (v.length > 64) return '最长 64 个字符';
+  if (!ENTRY_PATH_REGEX.test(v)) return '仅允许小写字母、数字和连字符，且必须以小写字母开头';
+  if (v.length > MAX_ENTRY_PATH_LENGTH) return '最长 64 个字符';
   return true;
 }
 
@@ -91,11 +95,14 @@ async function prompt(initialTarget?: string): Promise<Answers> {
     ? initialTarget
     : await input({ message: '目标目录名称', default: 'my-songloft-plugin', validate: validateIdentifier });
 
-  const defaultEntryPath = targetDir
+  const normalizedDir = targetDir
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/--+/g, '-') || 'my-plugin';
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const prefixedDir = /^\d/.test(normalizedDir) ? `plugin-${normalizedDir}` : normalizedDir;
+  const defaultEntryPath = (prefixedDir || 'my-plugin')
+    .slice(0, MAX_ENTRY_PATH_LENGTH)
+    .replace(/-+$/, '');
 
   const name = await input({
     message: '插件显示名称 (name)',

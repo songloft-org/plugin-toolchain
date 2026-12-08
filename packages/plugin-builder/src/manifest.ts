@@ -78,8 +78,10 @@ export function validateManifest(m: PluginManifest): ManifestValidationError[] {
     errors.push({ field: 'permissions', message: 'permissions must be an array' });
   } else {
     for (const perm of m.permissions) {
-      if (!VALID_PERMISSIONS.includes(perm)) {
-        errors.push({ field: 'permissions', message: `unknown permission: ${perm}` });
+      if (typeof perm !== 'string' || perm.trim() === '') {
+        errors.push({ field: 'permissions', message: 'permissions must contain only non-empty strings' });
+      } else if (!VALID_PERMISSIONS.includes(perm)) {
+        console.warn(`Warning: unknown permission: ${perm}`);
       }
     }
   }

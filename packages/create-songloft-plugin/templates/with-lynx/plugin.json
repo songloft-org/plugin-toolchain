@@ -5,7 +5,7 @@
   "main": "main.js",
   "renderEngine": "lynx",
   "staticHash": false,
-  "permissions": ["storage"],
+  "permissions": {{permissions}},
   "entryHash": "",
   "zipHash": ""
 }
