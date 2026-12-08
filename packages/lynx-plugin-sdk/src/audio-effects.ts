@@ -1,14 +1,14 @@
 /** Temporary host audio effects for a plugin's playback session. */
 export interface PlaybackAudioEffects {
   /** Equalizer preset, or a fixed 10-band curve in dB (-12..12). */
-  equalizer?: { preset: string } | { bands: number[] }
-  reverb?: { preset: 'room' | 'hall' | string }
-  stereoWidth?: { preset: 'subtle' | 'wide' | string }
+  equalizer?: { preset: string; bands?: never } | { preset?: never; bands: number[] }
+  reverb?: { preset: string }
+  stereoWidth?: { preset: string }
   /** Equal-power stereo pan. Hosts without this bit reject the request. */
   rotation?: { rateHz: number; depth: number }
-  dynamics?: { preset: 'light' | 'medium' | 'heavy' | string }
-  texture?: { preset: 'vinyl' | 'tube' | 'tape' | string }
-  surround?: { preset: 'virtual51' | 'cinema' | string }
+  dynamics?: { preset: string }
+  texture?: { preset: string }
+  surround?: { preset: string }
 }
 
 export interface PlaybackAudioEffectsState {

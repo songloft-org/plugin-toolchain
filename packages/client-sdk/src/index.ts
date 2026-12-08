@@ -86,14 +86,14 @@ export interface SetQueueOptions {
 /** Temporary host audio effects for a plugin's playback session. */
 export interface PlaybackAudioEffects {
   /** Equalizer preset, or a fixed 10-band curve in dB (-12..12). */
-  equalizer?: { preset: string } | { bands: number[] };
-  reverb?: { preset: 'room' | 'hall' | string };
-  stereoWidth?: { preset: 'subtle' | 'wide' | string };
+  equalizer?: { preset: string; bands?: never } | { preset?: never; bands: number[] };
+  reverb?: { preset: string };
+  stereoWidth?: { preset: string };
   /** Equal-power stereo pan. Hosts without this bit reject the request. */
   rotation?: { rateHz: number; depth: number };
-  dynamics?: { preset: 'light' | 'medium' | 'heavy' | string };
-  texture?: { preset: 'vinyl' | 'tube' | 'tape' | string };
-  surround?: { preset: 'virtual51' | 'cinema' | string };
+  dynamics?: { preset: string };
+  texture?: { preset: string };
+  surround?: { preset: string };
 }
 
 export interface PlaybackAudioEffectsState {
@@ -226,6 +226,8 @@ export interface SongloftPluginFavorite {
   refresh(songId?: number, isFavorited?: boolean): Promise<void>;
 }
 
+type NotificationLyricMethods = 'getNotificationLyric' | 'setNotificationLyric' | 'clearNotificationLyric';
+
 /**
  * 注入到页面的 `window.SongloftPlugin` 全局对象。
  * 由主程序 common.js 注入到所有插件 HTML 页面。此处仅声明本 SDK 依赖的成员，
@@ -239,7 +241,9 @@ export interface SongloftPluginFavorite {
  */
 export interface SongloftPluginGlobal {
   host?: SongloftPluginHost;
-  player?: SongloftPluginPlayer;
+  /** Notification lyric wrappers depend on the version of the injected script. */
+  player?: Omit<SongloftPluginPlayer, NotificationLyricMethods> &
+    Partial<Pick<SongloftPluginPlayer, NotificationLyricMethods>>;
   favorite?: SongloftPluginFavorite;
   /**
    * 通用宿主调用出口。`host` / `player` / `favorite` / `getCookies` 都是它的
@@ -294,7 +298,7 @@ export function isClient(): boolean {
   return !!(g && g.host && typeof g.host.isAvailable === 'function' && g.host.isAvailable());
 }
 
-function requirePlayer(): SongloftPluginPlayer {
+function requirePlayer(): NonNullable<SongloftPluginGlobal['player']> {
   const g = getGlobal();
   if (!g || !g.player) throw new Error(NOT_AVAILABLE_MSG);
   return g.player;
