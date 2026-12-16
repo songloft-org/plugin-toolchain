@@ -544,20 +544,44 @@ export interface FsDirEntry {
   isDir: boolean;
 }
 
+/** MP3 的 ID3v2 文本字段。至少提供一个非空字段，省略的字段保留原值。 */
+export interface FsAudioTagPatch {
+  title?: string;
+  album?: string;
+  /** 发行商，写入标准 TPUB 帧。 */
+  publisher?: string;
+}
+
+export type FsAudioTagMoveResult =
+  | { state: 'moved'; path: string; scanReadyAt: string }
+  | { state: 'source_retained'; path: string; sourcePath: string; scanReadyAt?: string; detail: string }
+  | {
+    state: 'invalid_request' | 'already_indexed' | 'target_exists' | 'source_not_found' |
+      'unsupported' | 'source_changed' | 'scan_in_progress' | 'error';
+    detail: string;
+  };
+
 /**
- * 插件数据目录内的文件读写 API。
+ * 按路径授权的文件系统 API。
  *
- * 所有 path 参数为相对路径，根目录为插件数据目录
- * （`data/jsplugins_data/{entryPath}/`）。
- * 路径不允许包含 `..`，不允许逃逸出数据目录。
- * 文件大小上限 10MB。
+ * 相对路径需要 `fs`，`music://` 路径需要 `fs:music`，
+ * 清单中已授权目录的绝对路径需要 `fs:external`。
  *
  * 所有方法都返回 Promise；调用方必须 await。
  */
 export interface SongloftFS {
+  /** 文本和 Base64 均限制为 10 MiB 原始文件大小。 */
   readFile(path: string, options?: { encoding?: 'utf8' | 'base64' }): Promise<string>;
+  /** 写入的原始数据最多 10 MiB，以解码后的字节数计。 */
   writeFile(path: string, data: string, options?: { encoding?: 'utf8' | 'base64' }): Promise<void>;
+  /** 限制追加后的文件总大小为 10 MiB。 */
   appendFile(path: string, data: string, options?: { encoding?: 'utf8' | 'base64' }): Promise<void>;
+  /**
+   * 写入未入库的 MP3 标签并移动文件。需要 fs:music，两个路径均为 music:// 路径。
+   * 目标目录须已存在，目标文件名须可用。批量操作完成后，在最晚的 scanReadyAt（UTC）
+   * 之后发起增量扫描。source_retained 表示目标已发布，源文件仍需处理。
+   */
+  writeAudioTags(path: string, tags: FsAudioTagPatch, options: { targetPath: string }): Promise<FsAudioTagMoveResult>;
   readdir(path: string): Promise<FsDirEntry[]>;
   unlink(path: string): Promise<void>;
   exists(path: string): Promise<boolean>;
