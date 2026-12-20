@@ -206,6 +206,8 @@ export interface SongloftPluginHost {
   getInfo(): Promise<HostInfo>;
   /** Hand an absolute HTTP(S) URL to the operating system. */
   openExternalUrl(url: string): Promise<void>;
+  /** Save up to 8 MiB through the mobile file picker. Returns false if cancelled. */
+  saveFile(url: string, filename: string): Promise<boolean>;
 }
 
 /** 宿主客户端能力：favorite 命名空间。 */
@@ -359,6 +361,11 @@ export const host: SongloftPluginHost = {
   getInfo: () => requireHost().getInfo(),
   openExternalUrl: async (url) => {
     await invokeHost('plugin', 'openUrl', { url });
+  },
+  saveFile: async (url, filename) => {
+    const injectedHost = requireHost();
+    if (typeof injectedHost.saveFile !== 'function') throw new Error('saving plugin files is unavailable');
+    return injectedHost.saveFile(url, filename);
   },
 };
 

@@ -28,7 +28,7 @@ function sdk() {
     },
     clearTimeout: (id) => timers.delete(id),
   }
-  for (const name of ['globals', 'registration', 'bridge', 'api', 'player']) {
+  for (const name of ['globals', 'registration', 'bridge', 'api', 'player', 'host']) {
     const source = readFileSync(
       new URL('../src/' + name + '.ts', import.meta.url),
       'utf8',
@@ -51,6 +51,7 @@ function sdk() {
     api: modules.get('api'),
     bridge: modules.get('bridge'),
     player: modules.get('player').player,
+    host: modules.get('host').host,
     calls,
     timers,
     reply: (result) =>
@@ -125,6 +126,19 @@ test('PUT and DELETE preserve plugin paths and request bodies', async () => {
   h.reply({ ok: true, data: null })
   assert.equal(await remove, null)
   assert.equal(h.timers.size, 0)
+})
+
+test('file saves forward the URL and filename and report cancellation and failure', async () => {
+  const h = sdk()
+  const pending = h.host.saveFile('./api/cover', '封面.jpg')
+  assert.deepEqual(h.calls[0].slice(2, 4), ['plugin', 'saveFile'])
+  assert.deepEqual(JSON.parse(h.calls[0][4]), { url: './api/cover', filename: '封面.jpg' })
+  assert.equal([...h.timers.values()][0].ms, 360000)
+  h.reply({ ok: true, data: false })
+  assert.equal(await pending, false)
+  const failed = h.host.saveFile('./api/cover', 'cover.jpg')
+  h.reply({ ok: false, error: 'Download HTTP 404' })
+  await assert.rejects(failed, /HTTP 404/)
 })
 
 test('fullscreen replies are confirmed only after a correlated successful response', async () => {

@@ -54,6 +54,12 @@ const theme = getTheme()
 
 使用 `invokeHost('plugin', 'openUrl', { url })` 打开绝对 HTTP(S) 链接，用 `invokeHost('player', 'openVideo', { id })` 全屏播放曲库视频。先通过 `host.getInfo` 检查 `plugin.openUrl` 或 `player.openVideo`。 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件外链和全屏视频)
 
+### 保存文件 / Save a file
+
+通过 `invokeHost('host', 'getInfo')` 检查 `data.capabilities` 中的 `plugin.saveFile`。从本包导入 `host`，在点击回调中调用 `await host.saveFile('./api/cover', '封面.jpg')`。Android、iOS 和 HarmonyOS 用户可以在系统对话框中选择保存位置。文件上限为 8 MiB，成功返回 `true`，取消返回 `false`，失败时抛出错误。 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件保存文件)
+
+Check `data.capabilities` from `invokeHost('host', 'getInfo')` for `plugin.saveFile`. Import `host` from this package and call `await host.saveFile('./api/cover', 'cover.jpg')` in a tap handler. The system dialog lets Android, iOS, and HarmonyOS users choose where to save. The limit is 8 MiB. The promise resolves to `true` after saving, resolves to `false` on cancellation, and rejects on failure. [Host API documentation](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/en/reference/plugin-client-sdk.md#saving-plugin-files)
+
 ### 打开宿主播放器和队列
 
 从 `@songloft/lynx-plugin-sdk` 导入 `player`。通过 `invokeHost('host', 'getInfo')` 检查对应能力后，调用 `await player.openPlayer()` 打开当前歌曲的全屏播放器，或调用 `await player.openQueue()` 打开宿主队列。调用失败会抛出宿主错误。两个入口均独立于插件包内的播放栏声明 `static/songloft-ui.json`。

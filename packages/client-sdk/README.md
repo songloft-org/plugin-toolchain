@@ -98,6 +98,10 @@ if (isClient()) {
 
 使用 `host.openExternalUrl(url)` 打开绝对 HTTP(S) 链接，用 `player.openVideo({ id })` 全屏播放曲库视频。先通过 `host.getInfo().capabilities` 检查 `plugin.openUrl` 或 `player.openVideo`。 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件外链和全屏视频)
 
+### 保存插件文件
+
+先通过 `host.getInfo().capabilities` 检查 `plugin.saveFile`，再在用户点击时调用 `await host.saveFile('./api/cover/download', '封面.jpg')`。支持绝对或相对的 HTTP(S) 下载链接，最多 8 MiB。同源请求沿用页面凭据，跨源请求需允许 CORS。保存成功返回 `true`，取消返回 `false`，失败时抛出错误。 [宿主接口文档](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md#保存文件到手机)
+
 ### 打开宿主播放器和队列
 
 先通过 `host.getInfo().capabilities` 检查 `player.openPlayer` 或 `player.openQueue`。调用 `await player.openPlayer()` 打开当前歌曲的全屏播放器，或调用 `await player.openQueue()` 打开宿主队列。活动插件页可独立使用这两个方法。Lynx 和 Flutter 宿主均可通过插件包内的 `static/songloft-ui.json` 声明 `{"ui":{"playerBar":"host"}}` 来显示迷你播放栏。
