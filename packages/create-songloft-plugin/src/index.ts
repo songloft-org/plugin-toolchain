@@ -20,9 +20,9 @@ import { input, select, checkbox, confirm } from '@inquirer/prompts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const SDK_VERSION = '^2.29.0';
-const CLIENT_SDK_VERSION = '^2.29.0';
-const BUILDER_VERSION = '^2.29.0';
+const SDK_VERSION = '^2.30.0';
+const CLIENT_SDK_VERSION = '^2.30.0';
+const BUILDER_VERSION = '^2.30.0';
 
 // 入口名格式与 plugin-builder 的清单校验一致。
 const ENTRY_PATH_REGEX = /^[a-z][a-z0-9-]*$/;
