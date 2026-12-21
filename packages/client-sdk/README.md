@@ -102,6 +102,12 @@ if (isClient()) {
 
 先通过 `host.getInfo().capabilities` 检查 `plugin.saveFile`，再在用户点击时调用 `await host.saveFile('./api/cover/download', '封面.jpg')`。支持绝对或相对的 HTTP(S) 下载链接，最多 8 MiB。同源请求沿用页面凭据，跨源请求需允许 CORS。保存成功返回 `true`，取消返回 `false`，失败时抛出错误。 [宿主接口文档](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md#保存文件到手机)
 
+### 粘贴剪贴板文本 / Paste clipboard text
+
+检查 `host.getInfo().capabilities` 是否包含 `plugin.readClipboard`，再在点击回调中调用 `await host.readClipboard()`。Android/iOS 的 Flutter 和 Lynx HTML 插件宿主在用户确认后粘贴文本。取消、剪贴板无文本或能力不可用时返回 `null`。 [宿主接口文档](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md#从剪贴板粘贴文本)
+
+Check `host.getInfo().capabilities` for `plugin.readClipboard`, then call `await host.readClipboard()` directly in a tap handler. Flutter and Lynx HTML plugin hosts on Android and iOS paste text after the user confirms. Cancellation, missing text, or an unavailable host returns `null`. [Host API documentation](https://github.com/songloft-org/songloft/blob/main/docs/en/js-plugin-development-guide.md#pasting-clipboard-text)
+
 ### 打开宿主播放器和队列
 
 先通过 `host.getInfo().capabilities` 检查 `player.openPlayer` 或 `player.openQueue`。调用 `await player.openPlayer()` 打开当前歌曲的全屏播放器，或调用 `await player.openQueue()` 打开宿主队列。活动插件页可独立使用这两个方法。Lynx 和 Flutter 宿主均可通过插件包内的 `static/songloft-ui.json` 声明 `{"ui":{"playerBar":"host"}}` 来显示迷你播放栏。

@@ -208,6 +208,8 @@ export interface SongloftPluginHost {
   openExternalUrl(url: string): Promise<void>;
   /** Save up to 8 MiB through the mobile file picker. Returns false if cancelled. */
   saveFile(url: string, filename: string): Promise<boolean>;
+  /** Request plain clipboard text from a tap. Returns null if unavailable, empty, or declined. */
+  readClipboard(): Promise<string | null>;
 }
 
 /** 宿主客户端能力：favorite 命名空间。 */
@@ -366,6 +368,10 @@ export const host: SongloftPluginHost = {
     const injectedHost = requireHost();
     if (typeof injectedHost.saveFile !== 'function') throw new Error('saving plugin files is unavailable');
     return injectedHost.saveFile(url, filename);
+  },
+  readClipboard: async () => {
+    const injectedHost = getGlobal()?.host;
+    return typeof injectedHost?.readClipboard === 'function' ? injectedHost.readClipboard() : null;
   },
 };
 

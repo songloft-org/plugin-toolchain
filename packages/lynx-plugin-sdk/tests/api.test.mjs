@@ -128,6 +128,20 @@ test('PUT and DELETE preserve plugin paths and request bodies', async () => {
   assert.equal(h.timers.size, 0)
 })
 
+test('clipboard requests preserve plain text and return null when unavailable', async () => {
+  const h = sdk()
+  for (const data of [' link\n', '', null, false]) {
+    const pending = h.host.readClipboard()
+    assert.deepEqual(h.calls.at(-1).slice(2, 4), ['plugin', 'readClipboard'])
+    h.reply({ ok: true, data })
+    assert.equal(await pending, data || null)
+  }
+  const unsupported = h.host.readClipboard()
+  h.reply({ ok: false, error: 'unknown method' })
+  assert.equal(await unsupported, null)
+  assert.equal(h.timers.size, 0)
+})
+
 test('file saves forward the URL and filename and report cancellation and failure', async () => {
   const h = sdk()
   const pending = h.host.saveFile('./api/cover', '封面.jpg')

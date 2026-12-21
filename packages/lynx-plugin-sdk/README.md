@@ -54,6 +54,12 @@ const theme = getTheme()
 
 使用 `invokeHost('plugin', 'openUrl', { url })` 打开绝对 HTTP(S) 链接，用 `invokeHost('player', 'openVideo', { id })` 全屏播放曲库视频。先通过 `host.getInfo` 检查 `plugin.openUrl` 或 `player.openVideo`。 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件外链和全屏视频)
 
+### 粘贴文本 / Paste text
+
+原生 Lynx 插件从 `@songloft/lynx-plugin-sdk` 导入 `host` 和 `invokeHost`，通过 `await invokeHost('host', 'getInfo')` 检查 `data.capabilities` 是否包含 `plugin.readClipboard`。Android/iOS 上在点按回调中调用 `await host.readClipboard()`，用户确认后返回文字，取消或没有可用文本时返回 `null`。
+
+For native Lynx plugins, import `host` and `invokeHost` from `@songloft/lynx-plugin-sdk`. Check `data.capabilities` from `await invokeHost('host', 'getInfo')` for `plugin.readClipboard`. On Android and iOS, call `await host.readClipboard()` in a tap handler. It returns text after confirmation or `null` on cancellation or when text is unavailable.
+
 ### 保存文件 / Save a file
 
 通过 `invokeHost('host', 'getInfo')` 检查 `data.capabilities` 中的 `plugin.saveFile`。从本包导入 `host`，在点击回调中调用 `await host.saveFile('./api/cover', '封面.jpg')`。Android、iOS 和 HarmonyOS 用户可以在系统对话框中选择保存位置。文件上限为 8 MiB，成功返回 `true`，取消返回 `false`，失败时抛出错误。 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件保存文件)
