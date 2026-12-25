@@ -598,11 +598,35 @@ export interface CommandExecResult {
   stderr: string;
 }
 
+export interface CommandStreamResult {
+  exitCode: number;
+  stderr: string;
+}
+
+/** A child process with bounded, pull-based stdout and piped stdin. */
+export interface CommandStreamProcess {
+  processId: string;
+  pid: number;
+  /** Write one binary chunk. A single write is limited to 64 KiB. */
+  write(data: Uint8Array): Promise<void>;
+  /** Signal EOF to the child process. */
+  closeStdin(): Promise<void>;
+  /** Read at most 16 KiB. null means stdout reached EOF. Calls are serialized; use one read loop. */
+  readStdout(): Promise<Uint8Array | null>;
+  /** Drain stdout to EOF first, then wait for exit status and the bounded stderr tail. */
+  wait(): Promise<CommandStreamResult>;
+  /** Cancel the process and close its pipes. */
+  stop(): Promise<void>;
+  /** Stop if still running and release the process handle. */
+  close(): Promise<void>;
+}
+
 /**
  * 外部命令与可执行文件管理 API。
  *
  * - exec: 一次性运行命令并等待结束（最长 300s）
  * - start/stop/isRunning: 后台进程生命周期管理
+ * - spawn: 通过有界二进制管道和长时间运行的子进程交互
  * - download/deleteBin/listBin/exists: 插件 bin/ 目录文件管理
  *
  * program 解析顺序：插件 bin/ 目录 → 系统 PATH。
@@ -615,6 +639,10 @@ export interface SongloftCommand {
   start(name: string, program: string, args?: string[], options?: {
     env?: Record<string, string>;
   }): Promise<{ pid: number }>;
+  /** Start a piped child process. At most four stream processes may be active per plugin. */
+  spawn(program: string, args?: string[], options?: {
+    env?: Record<string, string>;
+  }): Promise<CommandStreamProcess>;
   stop(name: string): Promise<void>;
   isRunning(name: string): Promise<boolean>;
   download(url: string, filename: string, options?: {
@@ -751,16 +779,29 @@ export interface TCPSocket {
   /** 远端地址 "ip:port" */
   remoteAddr: string;
   /**
-   * 发送数据。data 为字节串（每字符码点 0-255，SDK 内部 btoa 编码，同 UDP）；
+   * 发送数据。字符串按字节串处理（每字符码点 0-255），Uint8Array 按原始字节处理，宿主会做 base64 编码；
    * 发送含非 ASCII 的 UTF-8 文本请先转字节串：`unescape(encodeURIComponent(text))`。
    * socket 已关闭时抛错。
    */
-  send(data: string): Promise<void>;
+  send(data: string | Uint8Array): Promise<void>;
   /** 注册数据接收回调（推送模式）。data 为 base64 编码的原始字节，用 atob() 解码。 */
   onData(handler: (data: string) => void | Promise<void>): void;
   /** 注册连接关闭回调（对端关闭或读错误时触发，主动 close() 不触发）。 */
   onClose(handler: () => void | Promise<void>): void;
   /** 主动关闭连接（幂等，自动清理回调）。 */
+  close(): Promise<void>;
+}
+
+/** Inbound IPv4 TCP listener bound to a private, loopback, or link-local address. */
+export interface TCPListener {
+  listenerId: string;
+  /** Bound address, including the assigned port when port 0 was requested. */
+  localAddr: string;
+  /** Register the accepted-connection callback. Install socket handlers before awaiting. */
+  onConnection(handler: (socket: TCPSocket) => void | Promise<void>): void;
+  /** Called when the listener stops unexpectedly. */
+  onClose(handler: (error: string) => void | Promise<void>): void;
+  /** Close the listener and all sockets it accepted. */
   close(): Promise<void>;
 }
 
@@ -798,8 +839,9 @@ export interface HTTPStreamOptions {
  * 时也可以收到数据。
  *
  * 安全限制：
- * - 每插件最多 8 个 socket（UDP 与 TCP 各自独立计数）
- * - TCP 仅允许连接私有 / 回环 / 链路本地地址（防 SSRF）
+ * - 每插件最多 8 个 UDP socket，以及 8 个 TCP socket 与 listener（TCP 共用配额）
+ * - TCP 出站连接仅允许私有 / 回环 / 链路本地地址
+ * - TCP listener 只能绑定具体的私有 / 回环 / 链路本地 IPv4 地址
  * - 插件卸载/休眠时自动关闭所有 socket
  * - 需要 "net" 权限
  *
@@ -820,12 +862,13 @@ export interface SongloftNet {
   /**
    * 发送 UDP 数据。data 为原始字符串（JS 侧自动 btoa 编码传输）。
    * @param addr 目标地址 "host:port"，如 "239.255.255.250:1900"
+   * @param interfaceAddress 可选的本机 IPv4 地址，用于选择发送网卡
    */
-  udpSend(socketId: string, data: string, addr: string): Promise<void>;
-  /** 加入 UDP 多播组（自动在所有可用网络接口上加入） */
-  udpJoinMulticast(socketId: string, group: string): Promise<void>;
-  /** 离开 UDP 多播组 */
-  udpLeaveMulticast(socketId: string, group: string): Promise<void>;
+  udpSend(socketId: string, data: string, addr: string, interfaceAddress?: string): Promise<void>;
+  /** 加入 UDP 多播组。未指定地址时加入所有可用网络接口。 */
+  udpJoinMulticast(socketId: string, group: string, interfaceAddress?: string): Promise<void>;
+  /** 离开 UDP 多播组。未指定地址时离开已加入的所有接口。 */
+  udpLeaveMulticast(socketId: string, group: string, interfaceAddress?: string): Promise<void>;
   /** 获取 socket 的本地绑定地址 */
   udpGetLocalAddr(socketId: string): Promise<{ localAddr: string }>;
   /** 关闭 UDP socket（自动清理回调） */
@@ -859,6 +902,11 @@ export interface SongloftNet {
    * ```
    */
   tcpConnect(host: string, port: number, options?: TCPConnectOptions): Promise<TCPSocket>;
+  /**
+   * Listen on a concrete private, loopback, or link-local IPv4 address.
+   * TCP listeners and connections share an eight-resource per-plugin quota.
+   */
+  tcpListen(address: string, onConnection: (socket: TCPSocket) => void | Promise<void>): Promise<TCPListener>;
 }
 
 export interface Songloft {
