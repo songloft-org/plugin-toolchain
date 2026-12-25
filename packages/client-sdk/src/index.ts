@@ -116,6 +116,24 @@ export interface PlaybackAudioEffectsState {
 export interface ApplyPlaybackAudioEffectsOptions {
   playbackId: string;
   effects: PlaybackAudioEffects;
+  /**
+   * Persist this effect as a startup task so the host replays it on the next
+   * cold start and on future playback, without this plugin page being open.
+   * Pass `false` (or call clearAudioEffects with `persistent: false`) to cancel
+   * a previously registered task. Requires host capability
+   * `player.audioEffectsStartup`; ignored by hosts that do not declare it.
+   */
+  persistent?: boolean;
+}
+
+/**
+ * Options for clearAudioEffects. `playbackId` may be null when there is no live
+ * session: pass `{ playbackId: null, persistent: false }` to cancel a startup
+ * task from the plugin page while nothing is playing.
+ */
+export interface ClearPlaybackAudioEffectsOptions {
+  playbackId: string | null;
+  persistent?: boolean;
 }
 
 /** State of the plugin-owned "now playing" lyric line used by Bluetooth car kits. */
@@ -154,7 +172,7 @@ export interface SongloftPluginPlayer {
   /** Replace the temporary effects for this plugin's playback session. */
   applyAudioEffects(options: ApplyPlaybackAudioEffectsOptions): Promise<PlaybackAudioEffects | null>;
   /** Restore the user's effects for this plugin's playback session. */
-  clearAudioEffects(options: { playbackId: string }): Promise<void>;
+  clearAudioEffects(options: ClearPlaybackAudioEffectsOptions): Promise<void>;
   /** Read the plugin-owned now-playing lyric line (car Bluetooth title). */
   getNotificationLyric(): Promise<NotificationLyricState>;
   /** Take over the now-playing lyric line until clearNotificationLyric(). */
@@ -328,10 +346,10 @@ export const player: SongloftPluginPlayer = {
   },
   getAudioEffects: () =>
     invokeHost('player', 'getAudioEffects') as Promise<PlaybackAudioEffectsState>,
-  applyAudioEffects: ({ playbackId, effects }) =>
-    invokeHost('player', 'applyAudioEffects', { playbackId, effects }) as Promise<PlaybackAudioEffects | null>,
-  clearAudioEffects: async ({ playbackId }) => {
-    await invokeHost('player', 'clearAudioEffects', { playbackId });
+  applyAudioEffects: ({ playbackId, effects, persistent }) =>
+    invokeHost('player', 'applyAudioEffects', { playbackId, effects, persistent }) as Promise<PlaybackAudioEffects | null>,
+  clearAudioEffects: async ({ playbackId, persistent }) => {
+    await invokeHost('player', 'clearAudioEffects', { playbackId, persistent });
   },
   getNotificationLyric: () =>
     invokeHost('player', 'getNotificationLyric') as Promise<NotificationLyricState>,
