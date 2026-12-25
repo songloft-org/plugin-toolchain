@@ -601,6 +601,8 @@ export interface CommandExecResult {
 export interface CommandStreamResult {
   exitCode: number;
   stderr: string;
+  /** 退出错误文本；正常退出为空串或缺省。 */
+  error?: string;
 }
 
 /** A child process with bounded, pull-based stdout and piped stdin. */
@@ -639,7 +641,14 @@ export interface SongloftCommand {
   start(name: string, program: string, args?: string[], options?: {
     env?: Record<string, string>;
   }): Promise<{ pid: number }>;
-  /** Start a piped child process. At most four stream processes may be active per plugin. */
+  /**
+   * Start a piped child process. **Only executables inside the plugin `bin/` directory are
+   * accepted** (PATH lookup and absolute paths are rejected: a long-running process with
+   * bidirectional pipes is a data channel that bypasses the `net` permission).
+   * At most four running stream processes per plugin; exited ones no longer consume the quota.
+   * At most eight readStdout()/wait() calls may be in flight; extra calls fail fast.
+   * For FFmpeg transcoding use {@link SongloftTranscode.openStream} instead of spawning FFmpeg.
+   */
   spawn(program: string, args?: string[], options?: {
     env?: Record<string, string>;
   }): Promise<CommandStreamProcess>;
@@ -752,12 +761,55 @@ export interface NetDataEvent {
   data: string;
   /** 发送方地址 "ip:port" */
   remoteAddr: string;
+  /** 本机接收地址（组播时为组地址）；平台不支持时缺省。多网卡应答需要它判断报文从哪张网卡进来 */
+  localAddr?: string;
+  /** 接收网卡索引；平台不支持时缺省 */
+  ifIndex?: number;
+  /** 本 socket 累计因宿主事件队列满而丢弃的数据报数（UDP 无法反压，只能丢弃但必须可见） */
+  dropped?: number;
 }
 
 /** tcpConnect 的可选参数 */
 export interface TCPConnectOptions {
   /** 连接超时（毫秒），默认 10000，上限 60000 */
   timeout?: number;
+}
+
+/** TCPSocket.send 的可选参数 */
+export interface TCPSendOptions {
+  /** 慢客户端写超时（毫秒），0 或省略 = 不超时，上限 60000。fanout 场景必须能放弃卡住的客户端 */
+  writeTimeoutMs?: number;
+  /** data 已是 base64 字符串时置 true，跳过 SDK 侧 btoa —— 多音箱 fanout 复用同一份编码结果 */
+  base64?: boolean;
+}
+
+/** TCPSocket.onClose 回调参数 */
+export interface TCPCloseEvent {
+  socketId: string;
+  /** 因宿主事件队列持续满而放弃投递的入站字节数；正常为 0 */
+  dropped?: number;
+}
+
+/** 连接被拒绝事件（每插件连接配额已满） */
+export interface TCPRejectedEvent {
+  listenerId: string;
+  remoteAddr: string;
+  reason: string;
+  limit: number;
+  /** 该 listener 累计被拒连接数 */
+  rejected: number;
+}
+
+/** songloft.net.interfaces() 返回的本机网卡 */
+export interface NetworkInterface {
+  name: string;
+  index: number;
+  mtu: number;
+  up: boolean;
+  loopback: boolean;
+  multicast: boolean;
+  /** CIDR 形式，如 "192.168.1.10/24" */
+  addresses: string[];
 }
 
 /**
@@ -781,13 +833,16 @@ export interface TCPSocket {
   /**
    * 发送数据。字符串按字节串处理（每字符码点 0-255），Uint8Array 按原始字节处理，宿主会做 base64 编码；
    * 发送含非 ASCII 的 UTF-8 文本请先转字节串：`unescape(encodeURIComponent(text))`。
-   * socket 已关闭时抛错。
+   * 单次上限 1 MiB；socket 已关闭时抛错。
    */
-  send(data: string | Uint8Array): Promise<void>;
+  send(data: string | Uint8Array, options?: TCPSendOptions): Promise<void>;
   /** 注册数据接收回调（推送模式）。data 为 base64 编码的原始字节，用 atob() 解码。 */
   onData(handler: (data: string) => void | Promise<void>): void;
-  /** 注册连接关闭回调（对端关闭或读错误时触发，主动 close() 不触发）。 */
-  onClose(handler: () => void | Promise<void>): void;
+  /**
+   * 注册连接关闭回调（对端关闭或读错误时触发，主动 close() 不触发）。
+   * event.dropped 是宿主因事件队列持续满而放弃的入站字节数（正常为 0）。
+   */
+  onClose(handler: (event: TCPCloseEvent) => void | Promise<void>): void;
   /** 主动关闭连接（幂等，自动清理回调）。 */
   close(): Promise<void>;
 }
@@ -801,6 +856,8 @@ export interface TCPListener {
   onConnection(handler: (socket: TCPSocket) => void | Promise<void>): void;
   /** Called when the listener stops unexpectedly. */
   onClose(handler: (error: string) => void | Promise<void>): void;
+  /** 连接配额已满时宿主拒绝新连接并推送该事件（否则插件只能看到客户端连不上）。 */
+  onConnectionRejected(handler: (event: TCPRejectedEvent) => void | Promise<void>): void;
   /** Close the listener and all sockets it accepted. */
   close(): Promise<void>;
 }
@@ -828,6 +885,118 @@ export interface HTTPStreamOptions {
   timeoutMs?: number;
 }
 
+/** httpServe 的可选参数 */
+export interface HTTPServeOptions {
+  /** 并发连接上限，默认 8，上限 16；超限连接被拒并推 http_conn_rejected */
+  maxConnections?: number;
+  /** keep-alive 空闲超时（毫秒），默认 30000 */
+  idleTimeoutMs?: number;
+  /** 单次响应体写超时（毫秒），默认 10000；慢客户端超时会抛错，插件可丢帧或断开 */
+  writeTimeoutMs?: number;
+  /** 插件迟迟不 respond() 时的兜底超时（毫秒），默认 30000；超时宿主返回 504 */
+  responseTimeoutMs?: number;
+}
+
+/** 交给插件处理的入站 HTTP 请求 */
+export interface HTTPServerRequest {
+  requestId: string;
+  method: string;
+  path: string;
+  query: string;
+  headers: Record<string, string>;
+  remoteAddr: string;
+  /** 请求体（上限 64 KiB）；无请求体时为 null */
+  body: Uint8Array | null;
+  /** 写状态行与响应头，只能调用一次 */
+  respond(response?: { status?: number; headers?: Record<string, string> }): Promise<void>;
+  /**
+   * 写一块响应体（宿主自动 chunked；HEAD 不写 body）。必须先 respond()。
+   * 慢客户端会阻塞（背压），写超时后抛错。options.base64 为 true 时 data 必须是 base64 字符串。
+   */
+  write(data: string | Uint8Array, options?: { base64?: boolean }): Promise<void>;
+  /** 结束响应 */
+  end(): Promise<void>;
+  /** 强制中止响应 */
+  abort(): Promise<void>;
+}
+
+/** 入站 HTTP/1.1 服务句柄 */
+export interface HTTPServer {
+  serverId: string;
+  /** 实际绑定地址（端口传 0 时为分配到的端口） */
+  localAddr: string;
+  /** 注册请求回调；也可在 httpServe 的第二个参数里直接传 */
+  onRequest(handler: (request: HTTPServerRequest) => void | Promise<void>): void;
+  /** 服务异常停止时触发 */
+  onClose(handler: (error: string) => void | Promise<void>): void;
+  /** 连接数超限被拒时触发 */
+  onConnectionRejected(handler: (event: {
+    serverId: string; remoteAddr: string; reason: string; limit: number;
+  }) => void | Promise<void>): void;
+  /** 关闭服务并结束所有进行中的请求 */
+  close(): Promise<void>;
+}
+
+// ===== 宿主转码（songloft.transcode） =====
+
+/**
+ * 转码流的输入/输出声明。三者都在宿主白名单内：未知取值直接报错，未知字段被忽略
+ * （不会透传给 FFmpeg）。插件拿不到任意 FFmpeg 参数。
+ */
+export interface TranscodeOptions {
+  input?: {
+    /** auto | mpegts | adts | mp3 | wav | flac | ogg；默认 auto（FFmpeg 自行探测） */
+    format?: string;
+    /** aac | mp3 | opus | flac | pcm_s16le | pcm_s24le；省略 = 自动识别 */
+    codec?: string;
+  };
+  output?: {
+    /** mp3-128k | mp3-192k | mp3-320k；默认 mp3-192k */
+    preset?: string;
+  };
+}
+
+export interface TranscodeResult {
+  exitCode: number;
+  /** FFmpeg stderr 尾部（最多 64 KiB），用于诊断缺编码器 / 输入不可解码 */
+  stderr: string;
+  error: string;
+}
+
+/** 一条带背压的宿主转码流 */
+export interface TranscodeStream {
+  streamId: string;
+  /** 宿主支持的输出预设列表 */
+  presets: string[];
+  /**
+   * 送入一块输入（≤ 64 KiB）。FFmpeg 消费不过来时阻塞（背压）。
+   * options.base64 为 true 时 data 必须是 base64 字符串——TCP onData 拿到的 base64 可直接转发。
+   */
+  write(data: Uint8Array | string, options?: { base64?: boolean }): Promise<void>;
+  /**
+   * 读一块输出（≤ 16 KiB）；输出 flush 完返回 null。
+   * options.base64 为 true 时返回 base64 字符串，可直接转发给 HTTP / TCP 写调用。
+   */
+  read(options?: { base64?: boolean }): Promise<Uint8Array | string | null>;
+  /** 声明输入 EOF，之后继续 read() 直到 null */
+  closeInput(): Promise<void>;
+  /** 取退出码与 stderr 尾部；必须在 cancel() 之前调用 */
+  result(): Promise<TranscodeResult>;
+  /** 立即终止 FFmpeg 并释放预算（幂等） */
+  cancel(): Promise<void>;
+}
+
+/** 宿主管理的流式音频转码（需要 `transcode` 权限） */
+export interface SongloftTranscode {
+  /**
+   * 打开一条转码流。FFmpeg 路径、命令参数与并发预算由宿主统一管理。
+   * 输出固定为 libmp3lame CBR + 48 kHz 立体声 + 关 Xing/ID3 头 + 逐包 flush。
+   * 每插件最多 2 条并发流，并与宿主自身的转码流共享全局 4 个槽位（满了直接报错，不排队）。
+   * 要求宿主配置了外部 FFmpeg 可执行文件（iOS Bundle 的原生 FFmpeg 不可用）。
+   */
+  openStream(options?: TranscodeOptions): Promise<TranscodeStream>;
+}
+
 /**
  * 网络 socket 与 HTTP 流式 API（UDP + TCP）。
  *
@@ -839,11 +1008,13 @@ export interface HTTPStreamOptions {
  * 时也可以收到数据。
  *
  * 安全限制：
- * - 每插件最多 8 个 UDP socket，以及 8 个 TCP socket 与 listener（TCP 共用配额）
+ * - 每插件最多 8 个 UDP socket；TCP 连接（出站 + 入站）8 个，listener 单独 4 个且不占连接名额
  * - TCP 出站连接仅允许私有 / 回环 / 链路本地地址
- * - TCP listener 只能绑定具体的私有 / 回环 / 链路本地 IPv4 地址
- * - 插件卸载/休眠时自动关闭所有 socket
- * - 需要 "net" 权限
+ * - TCP listener 与 HTTP 服务只能绑定具体的私有 / 回环 / 链路本地 IPv4 地址，且需要 `net:listen` 权限
+ * - 入站 TCP 数据带背压：宿主事件队列满时停止读 socket（TCP 窗口反压上游），不会丢字节；
+ *   连续 30 秒投递不进则关闭连接，onClose 的 event.dropped 给出被放弃的字节数
+ * - 插件卸载/休眠时自动关闭所有 socket、listener 与 HTTP 服务
+ * - 需要 `net` 权限（入站服务另需 `net:listen`）
  *
  * UDP/TCP 方法返回 Promise；HTTP 流式请求立即返回可取消句柄。
  */
@@ -857,14 +1028,18 @@ export interface SongloftNet {
    * 创建并绑定 UDP socket。
    * @param options.address 绑定地址，如 ":0"（随机端口）或 "0.0.0.0:1900"
    * @param options.reuseAddress 启用 SO_REUSEADDR（默认 false）。用于共享 SSDP 多播端口；已存在的 socket 也须允许复用，旧宿主会忽略此选项。
+   * @param options.reusePort 额外启用 SO_REUSEPORT（Windows 忽略）。mDNS 需要与同机 avahi / Bonjour 共存 5353 端口。
    */
-  udpBind(options?: { address?: string; reuseAddress?: boolean }): Promise<UDPBindResult>;
+  udpBind(options?: { address?: string; reuseAddress?: boolean; reusePort?: boolean }): Promise<UDPBindResult>;
   /**
    * 发送 UDP 数据。data 为原始字符串（JS 侧自动 btoa 编码传输）。
    * @param addr 目标地址 "host:port"，如 "239.255.255.250:1900"
    * @param interfaceAddress 可选的本机 IPv4 地址，用于选择发送网卡
+   * @param options.ttl IP TTL（0 或省略沿用系统默认；mDNS 建议 255，SSDP 建议 4）
    */
-  udpSend(socketId: string, data: string, addr: string, interfaceAddress?: string): Promise<void>;
+  udpSend(socketId: string, data: string, addr: string, interfaceAddress?: string, options?: { ttl?: number }): Promise<void>;
+  /** 只读枚举本机网卡；入站监听与组播都应先枚举再选，不要让用户手填 IP。 */
+  interfaces(): Promise<NetworkInterface[]>;
   /** 加入 UDP 多播组。未指定地址时加入所有可用网络接口。 */
   udpJoinMulticast(socketId: string, group: string, interfaceAddress?: string): Promise<void>;
   /** 离开 UDP 多播组。未指定地址时离开已加入的所有接口。 */
@@ -904,9 +1079,23 @@ export interface SongloftNet {
   tcpConnect(host: string, port: number, options?: TCPConnectOptions): Promise<TCPSocket>;
   /**
    * Listen on a concrete private, loopback, or link-local IPv4 address.
-   * TCP listeners and connections share an eight-resource per-plugin quota.
+   * Connections (outbound + inbound) share an eight-resource per-plugin quota; listeners
+   * have their own quota of four and do not consume connection slots.
+   * Requires the `net:listen` permission (not covered by `net`).
    */
   tcpListen(address: string, onConnection: (socket: TCPSocket) => void | Promise<void>): Promise<TCPListener>;
+  /**
+   * 在受限地址上开一个入站 HTTP/1.1 服务（需要 `net:listen` 权限）。
+   *
+   * 宿主用标准库解析请求并负责 chunked 传输、HEAD（不写 body）、keep-alive 与超时；
+   * 插件只需 respond() → write()* → end()，不必自己解析请求或手写 chunked。
+   * 典型用途：音箱拉流、局域网接收端控制。
+   */
+  httpServe(
+    address: string,
+    onRequest?: (request: HTTPServerRequest) => void | Promise<void>,
+    options?: HTTPServeOptions,
+  ): Promise<HTTPServer>;
 }
 
 export interface Songloft {
@@ -927,6 +1116,8 @@ export interface Songloft {
   /** Register this plugin's host-only media player provider on supported hosts. */
   mediaPlayers?: { registerProvider(): Promise<void> };
   net: SongloftNet;
+  /** 宿主管理的流式音频转码（需要 `transcode` 权限） */
+  transcode: SongloftTranscode;
 }
 
 export interface SongloftCryptoBuffer {

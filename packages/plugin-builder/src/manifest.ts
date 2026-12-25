@@ -31,6 +31,8 @@ const VALID_PERMISSIONS = [
   'websocket',
   'persistent-storage',
   'net',
+  'net:listen',
+  'transcode',
   'net:insecure-tls',
   'tags.read',
   'tags.write',
