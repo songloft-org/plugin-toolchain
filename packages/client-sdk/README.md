@@ -122,6 +122,10 @@ Check `host.getInfo().capabilities` for `plugin.readClipboard`, then call `await
 
 预设请求仍使用 `equalizer: { preset }`。回读 `applied?.equalizer?.preset` 时处理 `undefined`，因为当前也可能应用了自定义 `bands` 曲线。`preset` 和 `bands` 二选一，预设名以宿主返回的列表为准。
 
+#### 开机自动生效（可选能力）
+
+宿主能力列表含 `player.audioEffectsStartup` 时，可把音效登记为开机任务：调用 `player.applyAudioEffects({ playbackId, effects, persistent: true })`，宿主会在原生写入成功后记住它，之后每次冷启动和播放开始时自动重放，无需打开插件页。取消时用 `player.clearAudioEffects({ playbackId, persistent: false })`，或再次 `applyAudioEffects` 传 `persistent: false`。同一插件只保留最新一条任务；预设非法或原生写入失败不会登记。未声明该能力的旧宿主会忽略 `persistent`，音效仍只作用于当前会话。任务跟随设备本地设置，不跨服务器或账号。
+
 ### 车载蓝牙歌词
 
 能力列表含 `player.notificationLyric` 时，插件可临时接管系统「正在播放」标题，让蓝牙车机显示自己的歌词行：`await player.setNotificationLyric({ line, inTitle })`，按进度重复调用即可逐句更新；结束时 `await player.clearNotificationLyric()` 恢复宿主歌词。`await player.getNotificationLyric()` 可读回当前归属。标题同时只归一个插件，插件页不活动后写入会被拒绝。蓝牙没有歌词字段，这里复用歌名字段，车机一次只显示一句。见 [宿主接口文档](https://github.com/songloft-org/songloft-player-lynx/blob/main/docs/reference/plugin-client-sdk.md#插件车载蓝牙歌词)。
