@@ -118,6 +118,42 @@ export interface HTTPRequest {
   query: string;
   /** TCP peer address (host:port); never taken from forwarding headers. Absent on older hosts/internal calls. */
   remoteAddr?: string;
+  /** Host-assigned request id. Present on routed requests; absent for InvokeHTTP internal calls. */
+  requestId?: string;
+  /**
+   * Open a streaming response on this request (routed requests only; `undefined` for InvokeHTTP calls).
+   *
+   * Return the handle from `onHTTPRequest` **immediately** — awaiting the whole write loop inside the
+   * handler occupies the plugin's single worker and gets cut off by the call timeout. The host keeps
+   * the connection open with chunked transfer while the plugin writes from anywhere else
+   * (transcode read loop, TCP callbacks, timers).
+   *
+   * At most 8 concurrent streaming responses per plugin (503 beyond that); no total lifetime cap;
+   * the host answers 504 when `respond()` is not called within 30 s.
+   */
+  createStream?(options?: { writeTimeoutMs?: number }): HTTPResponseStream;
+}
+
+/** `req.createStream()` 返回的流式响应句柄（方法与 httpServe 的 request 一致）。 */
+export interface HTTPResponseStream {
+  streamId: string;
+  /** Send status line and headers. May be called once; the host flushes them immediately. */
+  respond(response?: { status?: number; headers?: Record<string, string> }): Promise<void>;
+  /**
+   * Write one body chunk (host uses chunked transfer; HEAD writes no body). Must follow `respond()`.
+   * Up to 1 MiB per chunk; blocks on slow clients and throws on write timeout.
+   * `options.base64: true` forwards a base64 string without re-encoding.
+   */
+  write(data: string | Uint8Array, options?: { base64?: boolean }): Promise<void>;
+  /** Finish the response. */
+  end(): Promise<void>;
+  /** Abort the response. */
+  abort(): Promise<void>;
+  /**
+   * Called when the host ends the stream: `client disconnected` (a failed write is the only way to
+   * notice once headers are sent), `response timeout`, or `plugin unloaded`.
+   */
+  onClose(handler: (event: { streamId: string; reason: string }) => void | Promise<void>): void;
 }
 
 /** serveFile 指令：指示 Go 层直接 serve 文件（绕过 QuickJS string 管道） */

@@ -350,6 +350,7 @@ export type {
   Playlist,
   HTTPRequest,
   HTTPResponse,
+  HTTPResponseStream,
   PluginManifest,
   Songloft,
   SongloftEvents,
