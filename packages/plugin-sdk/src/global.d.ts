@@ -679,8 +679,9 @@ export interface SongloftCommand {
   }): Promise<{ pid: number }>;
   /**
    * Start a piped child process. **Only executables inside the plugin `bin/` directory are
-   * accepted** (PATH lookup and absolute paths are rejected: a long-running process with
-   * bidirectional pipes is a data channel that bypasses the `net` permission).
+   * accepted** (no PATH lookup and no absolute paths), so a plugin cannot accidentally run a
+   * same-named system binary. Note that `command.exec` / `command.start` still resolve PATH,
+   * and `command.download` can place any executable into `bin/`.
    * At most four running stream processes per plugin; exited ones no longer consume the quota.
    * At most eight readStdout()/wait() calls may be in flight; extra calls fail fast.
    * For FFmpeg transcoding use {@link SongloftTranscode.openStream} instead of spawning FFmpeg.
@@ -1006,7 +1007,8 @@ export interface TranscodeStream {
   presets: string[];
   /**
    * 送入一块输入（≤ 64 KiB）。FFmpeg 消费不过来时阻塞（背压）。
-   * options.base64 为 true 时 data 必须是 base64 字符串——TCP onData 拿到的 base64 可直接转发。
+   * 默认必须传 Uint8Array；options.base64 为 true 时改传 base64 字符串
+   * （TCP onData 拿到的 base64 可原样转发）。两者混用会在运行时抛错。
    */
   write(data: Uint8Array | string, options?: { base64?: boolean }): Promise<void>;
   /**
