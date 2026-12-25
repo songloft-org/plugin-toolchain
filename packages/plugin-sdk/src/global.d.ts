@@ -134,6 +134,16 @@ export interface HTTPRequest {
   createStream?(options?: { writeTimeoutMs?: number }): HTTPResponseStream;
 }
 
+/** Result of `HTTPResponseStream.broadcast()`. */
+export interface HTTPBroadcastResult {
+  /** Streams the chunk was written to successfully. */
+  written: number;
+  /** Targets that were skipped or failed (already finished, not opened, unknown id, or a write error). */
+  failed: number;
+  /** Ids of the failed targets, in request order. */
+  failedIds: string[];
+}
+
 /** `req.createStream()` 返回的流式响应句柄（方法与 httpServe 的 request 一致）。 */
 export interface HTTPResponseStream {
   streamId: string;
@@ -145,6 +155,21 @@ export interface HTTPResponseStream {
    * `options.base64: true` forwards a base64 string without re-encoding.
    */
   write(data: string | Uint8Array, options?: { base64?: boolean }): Promise<void>;
+  /**
+   * Write the same chunk to several streams in one bridge round trip (multi-speaker fanout):
+   * the host decodes base64 once and writes every target concurrently, instead of paying one
+   * round trip plus one decode per stream.
+   *
+   * Targets that are already finished, not opened, or unknown are skipped and reported in
+   * `failedIds` — one offline speaker never breaks the broadcast for the others. A target whose
+   * write fails (client disconnected / write timeout) is ended by the host and gets an
+   * `onClose` event, exactly like a failed `write()`.
+   */
+  broadcast(
+    streams: Array<HTTPResponseStream | { streamId: string }>,
+    data: string | Uint8Array,
+    options?: { base64?: boolean },
+  ): Promise<HTTPBroadcastResult>;
   /** Finish the response. */
   end(): Promise<void>;
   /** Abort the response. */

@@ -351,6 +351,7 @@ export type {
   HTTPRequest,
   HTTPResponse,
   HTTPResponseStream,
+  HTTPBroadcastResult,
   PluginManifest,
   Songloft,
   SongloftEvents,
