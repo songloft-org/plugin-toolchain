@@ -126,9 +126,13 @@ export interface ApplyPlaybackAudioEffectsOptions {
   persistent?: boolean;
 }
 
-/** Options for clearAudioEffects; `persistent: false` cancels a startup task. */
+/**
+ * Options for clearAudioEffects. `playbackId` may be null when there is no live
+ * session: pass `{ playbackId: null, persistent: false }` to cancel a startup
+ * task from the plugin page while nothing is playing.
+ */
 export interface ClearPlaybackAudioEffectsOptions {
-  playbackId: string;
+  playbackId: string | null;
   persistent?: boolean;
 }
 
