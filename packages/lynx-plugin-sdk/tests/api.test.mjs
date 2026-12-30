@@ -28,7 +28,7 @@ function sdk() {
     },
     clearTimeout: (id) => timers.delete(id),
   }
-  for (const name of ['globals', 'registration', 'bridge', 'api', 'player', 'host']) {
+  for (const name of ['globals', 'registration', 'bridge', 'api', 'player', 'events', 'host']) {
     const source = readFileSync(
       new URL('../src/' + name + '.ts', import.meta.url),
       'utf8',
@@ -52,6 +52,7 @@ function sdk() {
     bridge: modules.get('bridge'),
     player: modules.get('player').player,
     host: modules.get('host').host,
+    push: (event, data) => listeners.get('SongloftPluginBridge.push')({ event, data: JSON.stringify(data) }),
     calls,
     timers,
     reply: (result) =>
@@ -187,4 +188,24 @@ test('playback UI methods forward parameterless calls and reject on a host error
   await rejected
   assert.equal(h.calls.at(-1), pending)
   assert.equal(h.timers.size, 0)
+})
+
+test('media controls use seconds and stop after unsubscribe', async () => {
+  const h = sdk()
+  const actions = []
+  const off = h.host.onMediaAction(event => actions.push(event.position))
+  const info = { title: 'Demo', position: 1.5, playing: true }
+  const pending = h.host.setNowPlaying(info)
+  assert.deepEqual(h.calls.at(-1).slice(2, 4), ['plugin', 'setNowPlaying'])
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[4]), info)
+  h.reply({ ok: true })
+  await pending
+  h.push('mediaAction', { action: 'seek', position: 2.5 })
+  off()
+  h.push('mediaAction', { action: 'seek', position: 3 })
+  assert.deepEqual(actions, [2.5])
+  const clear = h.host.clearNowPlaying()
+  assert.deepEqual(h.calls.at(-1).slice(2, 4), ['plugin', 'clearNowPlaying'])
+  h.reply({ ok: true })
+  await clear
 })

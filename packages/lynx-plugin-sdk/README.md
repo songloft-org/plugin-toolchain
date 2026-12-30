@@ -176,3 +176,36 @@ socket.close()
 路径仅限当前插件的相对路径；宿主提供服务器地址、子路径与认证，按 frame 限八条连接并在释放时关闭。`readyState` 为 0/1/2/3；文本上行最多 65536 字符。需要配套新版 Android/iOS/HarmonyOS/Web 宿主或服务端回退 shim；源码存在不代表 npm 已发布。
 
 Only relative paths within the current plugin are accepted. The host supplies server/base path/authentication, caps each frame at eight sockets and closes them on release. `readyState` is 0/1/2/3; outgoing text is limited to 65536 characters. Matching updated native/Web hosts or the server fallback shim are required. Source changes do not imply an npm publication.
+
+## 系统媒体控制 / System media controls
+
+Lynx 客户端的 HTML 和 Lynx 插件可以通过 `plugin.nowPlaying` 接入系统媒体控制。HTML 插件使用 `SongloftPlugin.host` 或 `@songloft/client-sdk`，Lynx 插件从 `@songloft/lynx-plugin-sdk` 导入 `host`。先检查能力，旧宿主或缺少 Media Session 的浏览器可能无法使用。
+
+`setNowPlaying` 上报完整状态。必填 `title` 和 `playing`，可选 `artist`、`album`、HTTPS `coverUrl`、`duration` 和 `position`。时间单位为秒，可用小数。直播可省略时长。封面和可用按键取决于系统。插件负责播放，在切歌、暂停、恢复和跳转后重新上报。主播放器播放中或另一插件占用时请求会失败。主播放器开始播放时收回控制。停止或退出时取消订阅并清除会话。
+
+HTML and Lynx plugins in the Lynx client can use `plugin.nowPlaying` for system media controls. HTML plugins use `SongloftPlugin.host` or `@songloft/client-sdk`. Lynx plugins import `host` from `@songloft/lynx-plugin-sdk`. Check capabilities first. Older hosts and browsers without Media Session may lack support.
+
+Send a full snapshot with `setNowPlaying`. Supply `title` and `playing`, plus optional `artist`, `album`, HTTPS `coverUrl`, `duration` and `position`. Times are in seconds and may be fractional. Omit duration for live streams. Artwork and buttons vary by system. The plugin controls playback and reports changes after switching tracks, pausing, resuming or seeking. Requests fail while the main player is playing or another plugin owns the session. Main playback reclaims control. Unsubscribe and clear the session on stop or exit.
+
+```js
+async function connectMedia(host, player) {
+  if (!(await host.getInfo()).capabilities.includes('plugin.nowPlaying')) return
+  const report = () => host.setNowPlaying({
+    title: player.title, artist: player.artist, playing: !player.paused,
+    duration: Number.isFinite(player.duration) ? player.duration : 0,
+    position: player.currentTime,
+  })
+  await report()
+  const off = host.onMediaAction(async event => {
+    switch (event.action) {
+      case 'play': await player.play(); break
+      case 'pause': player.pause(); break
+      case 'previous': await player.previous(); break
+      case 'next': await player.next(); break
+      case 'seek': player.currentTime = event.position; break
+    }
+    await report()
+  })
+  return { report, disconnect() { off(); return host.clearNowPlaying() } }
+}
+```

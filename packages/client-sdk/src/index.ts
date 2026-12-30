@@ -216,8 +216,26 @@ export interface SongloftPluginPlayer {
   onStateChange(handler: (state: ClientPlayerState) => void): () => void;
 }
 
+/** Playback snapshot. Position and duration are in seconds. */
+export interface NowPlaying {
+  title: string
+  artist?: string
+  album?: string
+  coverUrl?: string
+  duration?: number
+  position?: number
+  playing: boolean
+}
+
+export type MediaAction =
+  | { action: 'play' | 'pause' | 'next' | 'previous' }
+  | { action: 'seek'; position: number }
+
 /** 宿主客户端能力：host 命名空间。 */
 export interface SongloftPluginHost {
+  setNowPlaying(info: NowPlaying): Promise<void>;
+  clearNowPlaying(): Promise<void>;
+  onMediaAction(handler: (event: MediaAction) => void): () => void;
   /** 同步 feature-detect：当前是否运行在支持原生桥接的 Songloft 客户端 webview 内 */
   isAvailable(): boolean;
   /** 获取宿主信息与能力列表 */
@@ -378,7 +396,20 @@ export const player: SongloftPluginPlayer = {
 /** 宿主信息与能力协商。委托注入的 `window.SongloftPlugin.host`。 */
 export const host: SongloftPluginHost = {
   isAvailable: () => isClient(),
-  getInfo: () => requireHost().getInfo(),
+  setNowPlaying: async info => requireHost().setNowPlaying(info),
+  clearNowPlaying: async () => requireHost().clearNowPlaying(),
+  onMediaAction: handler => requireHost().onMediaAction(handler),
+  getInfo: async () => {
+    const injected = requireHost();
+    const info = await injected.getInfo();
+    // A new client can still be connected to a server injecting older common.js.
+    if (typeof injected.setNowPlaying !== 'function' ||
+        typeof injected.clearNowPlaying !== 'function' ||
+        typeof injected.onMediaAction !== 'function') {
+      return { ...info, capabilities: info.capabilities.filter(name => name !== 'plugin.nowPlaying') };
+    }
+    return info;
+  },
   openExternalUrl: async (url) => {
     await invokeHost('plugin', 'openUrl', { url });
   },
