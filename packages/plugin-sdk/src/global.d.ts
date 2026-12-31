@@ -81,7 +81,7 @@ export interface PluginManifest {
    * 客户端渲染插件 UI 所用的引擎。
    * - `"webview"`：系统 WebView（宿主默认）
    * - `"lynx"`：Lynx 原生渲染（ReactLynx 编译为 `.lynx.bundle`，宿主通过 `<frame>` 加载；
-   *   同时自动生成 `index.html` + `.web.bundle` 供 Flutter 客户端 WebView 回退）
+   *   同时自动生成 `index.html` + `.web.bundle` 供 WebView 回退）
    * 缺省或空串等同 `"webview"`。宿主不支持声明的引擎时会回退到 WebView。
    */
   renderEngine?: 'webview' | 'lynx';

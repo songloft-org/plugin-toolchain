@@ -1,12 +1,12 @@
 # @songloft/client-sdk
 
-Songloft **客户端 SDK**：让「在 Songloft Flutter 客户端 webview 中打开的插件页面」调用宿主客户端能力——改写正在播放队列、控制播放、订阅播放状态等。
+Songloft **客户端 SDK**：让「在 Songloft Lynx 客户端 webview 中打开的插件页面」调用宿主客户端能力——改写正在播放队列、控制播放、订阅播放状态等。
 
-> 与 [`@songloft/plugin-sdk`](../plugin-sdk) 的区别：`plugin-sdk` 面向**服务端 QuickJS 运行时**（`songloft.*` 全局，跑在后端）；本包面向**客户端 webview 页面**（`window.SongloftPlugin.*`，跑在 Flutter 客户端里打开的插件网页中）。
+> 与 [`@songloft/plugin-sdk`](../plugin-sdk) 的区别：`plugin-sdk` 面向**服务端 QuickJS 运行时**（`songloft.*` 全局，跑在后端）；本包面向**客户端 webview 页面**（`window.SongloftPlugin.*`，跑在 Lynx 客户端里打开的插件网页中）。
 
 ## 适用范围
 
-- ✅ **Songloft Flutter 客户端**（Android / iOS / macOS / Windows / Linux）的 webview 中打开的插件页面
+- ✅ **Songloft Lynx 客户端**（Android / iOS / HarmonyOS / macOS / Windows）的 webview 中打开的插件页面
 - ✅ **Web 端插件页**（Tab 内嵌页与首页/全屏页均在宿主 iframe 内打开，走 postMessage 桥接）
 - ❌ 用户通过「在浏览器中打开」将插件页在**独立新标签**打开时（无宿主父窗口）—— `isClient()` 返回 `false`
 - ❌ 服务端 QuickJS 运行时（用 `@songloft/plugin-sdk`）
@@ -104,13 +104,13 @@ if (isClient()) {
 
 ### 粘贴剪贴板文本 / Paste clipboard text
 
-检查 `host.getInfo().capabilities` 是否包含 `plugin.readClipboard`，再在点击回调中调用 `await host.readClipboard()`。Android/iOS 的 Flutter 和 Lynx HTML 插件宿主在用户确认后粘贴文本。取消、剪贴板无文本或能力不可用时返回 `null`。 [宿主接口文档](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md#从剪贴板粘贴文本)
+检查 `host.getInfo().capabilities` 是否包含 `plugin.readClipboard`，再在点击回调中调用 `await host.readClipboard()`。Android/iOS 的 Lynx HTML 插件宿主在用户确认后粘贴文本。取消、剪贴板无文本或能力不可用时返回 `null`。 [宿主接口文档](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md#从剪贴板粘贴文本)
 
-Check `host.getInfo().capabilities` for `plugin.readClipboard`, then call `await host.readClipboard()` directly in a tap handler. Flutter and Lynx HTML plugin hosts on Android and iOS paste text after the user confirms. Cancellation, missing text, or an unavailable host returns `null`. [Host API documentation](https://github.com/songloft-org/songloft/blob/main/docs/en/js-plugin-development-guide.md#pasting-clipboard-text)
+Check `host.getInfo().capabilities` for `plugin.readClipboard`, then call `await host.readClipboard()` directly in a tap handler. Lynx HTML plugin hosts on Android and iOS paste text after the user confirms. Cancellation, missing text, or an unavailable host returns `null`. [Host API documentation](https://github.com/songloft-org/songloft/blob/main/docs/en/js-plugin-development-guide.md#pasting-clipboard-text)
 
 ### 打开宿主播放器和队列
 
-先通过 `host.getInfo().capabilities` 检查 `player.openPlayer` 或 `player.openQueue`。调用 `await player.openPlayer()` 打开当前歌曲的全屏播放器，或调用 `await player.openQueue()` 打开宿主队列。活动插件页可独立使用这两个方法。Lynx 和 Flutter 宿主均可通过插件包内的 `static/songloft-ui.json` 声明 `{"ui":{"playerBar":"host"}}` 来显示迷你播放栏。
+先通过 `host.getInfo().capabilities` 检查 `player.openPlayer` 或 `player.openQueue`。调用 `await player.openPlayer()` 打开当前歌曲的全屏播放器，或调用 `await player.openQueue()` 打开宿主队列。活动插件页可独立使用这两个方法。Lynx 宿主可通过插件包内的 `static/songloft-ui.json` 声明 `{"ui":{"playerBar":"host"}}` 来显示迷你播放栏。
 
 ### 播放音效
 
@@ -132,7 +132,7 @@ Check `host.getInfo().capabilities` for `plugin.readClipboard`, then call `await
 
 ### `favorite`
 
-收藏状态同步。插件自己改完收藏（如直接 POST `/playlists/1/songs`）后**必须**调一次——服务端数据是对的，但 Flutter 侧曲库的红心读的是 `FavoriteNotifier` 的内存缓存，不会自动跟着变。
+收藏状态同步。插件自己改完收藏（如直接 POST `/playlists/1/songs`）后**必须**调一次——服务端数据是对的，但 客户端可能仍在读取收藏缓存，不会自动跟着变。
 
 ```ts
 import { favorite } from '@songloft/client-sdk';
@@ -176,7 +176,7 @@ const cookies = await getCookies('https://pcyear.5ddd.com');
 |------|------|
 | `origin` | 目标站点 origin，含协议+主机+端口，如 `https://example.com` |
 
-> **⚠️ 仅原生客户端可用**（Android / iOS / macOS / Windows / Linux）。Web 端因浏览器同源策略限制无法读取跨源 Cookie，调用会 reject 并提示平台不支持。使用前建议通过 `host.getInfo()` 检查 `platform !== 'web'`。
+> **⚠️ 仅原生客户端可用**（Android / iOS / HarmonyOS / macOS / Windows）。Web 端因浏览器同源策略限制无法读取跨源 Cookie，调用会 reject 并提示平台不支持。使用前建议通过 `host.getInfo()` 检查 `platform !== 'web'`。
 
 ## License
 

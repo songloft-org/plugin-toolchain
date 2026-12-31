@@ -1,8 +1,8 @@
 /**
- * Auto-generated index.html for Lynx plugins — Flutter WebView fallback.
+ * Auto-generated index.html for Lynx plugins — WebView fallback.
  *
  * When a plugin declares renderEngine: "lynx", the builder produces this HTML
- * alongside the .lynx.bundle and .web.bundle. Flutter's WebView loads this page,
+ * alongside the .lynx.bundle and .web.bundle. The WebView loads this page,
  * which bootstraps @lynx-js/web-core + the .web.bundle, making one ReactLynx
  * codebase render everywhere.
  *

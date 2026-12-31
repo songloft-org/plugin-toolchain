@@ -1,11 +1,11 @@
 // @songloft/client-sdk — 客户端 SDK
 //
-// 让「在 Songloft Flutter 客户端 webview 中打开的插件页面」调用宿主客户端能力
+// 让「在 Songloft Lynx 客户端 webview 中打开的插件页面」调用宿主客户端能力
 // （改写正在播放队列、控制播放、订阅播放状态等）。
 //
-// 架构：运行时能力由宿主注入到 `window.SongloftPlugin`（common.js + Flutter 宿主）。
+// 架构：运行时能力由宿主注入到 `window.SongloftPlugin`（common.js + 客户端宿主）。
 // 传输由 common.js 按宿主环境自动选择，插件无需关心：
-//   - native 客户端 + 系统 WebView  → flutter_inappwebview.callHandler
+//   - native 客户端 + 系统 WebView  → 平台消息桥
 //   - Web 端插件页（Tab 内嵌页与首页/全屏页均在宿主 iframe 内）→ postMessage
 // 本包是**类型层 + 便捷封装**，所有调用都委托给注入的全局对象，因此：
 //   - native 客户端 webview 插件页、Web 端 iframe 内嵌插件页内有效；
@@ -254,7 +254,7 @@ export interface SongloftPluginFavorite {
    * 通知宿主刷新收藏状态缓存。
    *
    * 插件自己改完收藏（如直接 POST `/playlists/1/songs`）后必须调一次：服务端
-   * 数据是对的，但 Flutter 侧曲库的红心读的是 `FavoriteNotifier` 的内存缓存，
+   * 数据是对的，但 客户端可能仍在读取收藏缓存，
    * 不会自动跟着变。
    *
    * **能带参就带参**——带参是增量更新，宿主只改这一首的归属；不带参是全量重载，

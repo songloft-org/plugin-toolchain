@@ -105,7 +105,7 @@ export async function buildPlugin(opts: BuildOptions): Promise<BuildResult> {
   }
 
   // [2.6] Lynx 插件后处理：rspeedy 产出 dist/lynx/ 和 dist/web/ 子目录，
-  //       将 bundle 文件提升到 static/ 根并生成 Flutter WebView 用的 index.html。
+  //       将 bundle 文件提升到 static/ 根并生成 WebView 用的 index.html。
   if (manifest.renderEngine === 'lynx') {
     const staticOut = join(buildDir, 'static');
     const lynxBundleDir = join(staticOut, 'lynx');
@@ -129,7 +129,7 @@ export async function buildPlugin(opts: BuildOptions): Promise<BuildResult> {
     rmSync(lynxBundleDir, { recursive: true, force: true });
     rmSync(webBundleDir, { recursive: true, force: true });
 
-    // Generate index.html for Flutter WebView fallback (loads web-core + .web.bundle)
+    // Generate index.html for WebView fallback (loads web-core + .web.bundle)
     writeFileSync(join(staticOut, 'index.html'), generateLynxIndexHtml(manifest.entryPath, webBundleVersion));
 
     console.log(`  🔗 Lynx bundles flattened + index.html generated`);
