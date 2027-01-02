@@ -156,6 +156,10 @@ jobs:
             echo "✅ $pkg prepared (v$VERSION)"
           done
 
+      - name: Verify packed compiler permissions
+        if: hashFiles('scripts/tests/jsc-package.test.mjs') != ''
+        run: node --test scripts/tests/jsc-package.test.mjs
+
       - name: Publish missing packages to npm
         run: node .release-tools/scripts/publish-missing.mjs
         env:
