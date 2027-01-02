@@ -1177,7 +1177,11 @@ export interface Songloft {
   lyrics: SongloftLyrics;
   covers: SongloftCovers;
   /** Register this plugin's host-only media player provider on supported hosts. */
-  mediaPlayers?: { registerProvider(): Promise<void> };
+  mediaPlayers?: {
+    registerProvider(options?: { protocol_version: 2 }): Promise<void>;
+    /** Invalidate the shared snapshot after an external change. Older hosts poll. */
+    notifyChanged?(deviceId?: string): Promise<void>;
+  };
   net: SongloftNet;
   /** 宿主管理的流式音频转码（需要 `transcode` 权限） */
   transcode: SongloftTranscode;

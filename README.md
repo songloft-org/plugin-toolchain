@@ -65,6 +65,10 @@ npm run build
 
 > 完整的插件开发指南（生命周期、API 参考、安全机制等）见 [JS 插件开发指南](https://github.com/songloft-org/songloft/blob/main/docs/js-plugin-development-guide.md)。
 
+## 播放设备 / Playback devices
+
+使用 `@songloft/plugin-sdk` 的 `registerMediaPlayerProvider` 为 Lynx 提供可点播的输出设备。参阅[中文接入指南](./docs/media-players.md)和 [English guide](./docs/en/media-players.md)。
+
 ## 本地开发
 
 ```bash

@@ -3,6 +3,8 @@
 
 import type { HTTPResponse, HTTPRequest } from './global';
 
+export * from './media-players';
+
 /**
  * 快速生成 JSON 响应
  */
